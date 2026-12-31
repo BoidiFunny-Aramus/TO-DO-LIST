@@ -1,0 +1,607 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>TaskFlow</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+            font-family: Arial;
+        }
+
+        body {
+            margin: 0;
+            background: #f4f4fa;
+            color: #192744;
+        }
+
+        /* Sidebar */
+
+        .sidebar {
+            width: 220px;
+            height: 100vh;
+            background: white;
+            padding: 25px;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+
+        .logo {
+            color: #7061f5;
+            margin-bottom: 50px;
+        }
+
+        .sidebar button {
+            display: block;
+            width: 100%;
+            margin: 12px 0;
+            padding: 13px;
+            background: white;
+            color: #555;
+            text-align: left;
+        }
+
+        .sidebar button:hover {
+            background: #eeeaff;
+            color: #7061f5;
+        }
+
+        .sidebar p {
+            color: gray;
+            font-size: 13px;
+            margin-top: 40px;
+        }
+
+        /* Main content */
+
+        .main {
+            margin-left: 220px;
+            padding: 35px;
+        }
+
+        h1 span {
+            color: #7061f5;
+        }
+
+        button {
+            background: #7061f5;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        input, select {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin: 5px;
+        }
+
+        /* Statistics */
+
+        .stats {
+            display: flex;
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            flex: 1;
+            border-radius: 10px;
+        }
+
+        .card h2 {
+            color: #7061f5;
+        }
+
+        /* Task area */
+
+        .task-box {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        .task {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 0;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .task-name {
+            flex: 1;
+        }
+
+        .done {
+            text-decoration: line-through;
+            color: gray;
+        }
+
+        .edit {
+            background: orange;
+        }
+
+        .delete {
+            background: red;
+        }
+
+        @media (max-width: 650px) {
+
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+
+            .logo {
+                margin-bottom: 15px;
+            }
+
+            .sidebar button {
+                display: inline-block;
+                width: auto;
+            }
+
+            .main {
+                margin-left: 0;
+                padding: 15px;
+            }
+
+            .stats {
+                flex-direction: column;
+            }
+
+            .task {
+                flex-wrap: wrap;
+            }
+
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+
+    <div class="sidebar">
+
+        <h2 class="logo">✓ TaskFlow</h2>
+
+        <h4>WORKSPACE</h4>
+
+        <button onclick="filterTasks('all')">
+            ▦ All Tasks
+        </button>
+
+        <button onclick="filterTasks('pending')">
+            ◷ Pending
+        </button>
+
+        <button onclick="filterTasks('completed')">
+            ✓ Completed
+        </button>
+
+        <p>Small steps add up.</p>
+
+        <p>My Workspace</p>
+
+    </div>
+
+
+    <!-- Main Content -->
+
+    <div class="main">
+
+        <h1>Good work starts <span>here.</span></h1>
+
+        <p>Plan your day and get things done.</p>
+
+        <h2>Add New Task</h2>
+
+        <input type="text" id="taskInput"
+               placeholder="Enter your task">
+
+        <select id="priority">
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+        </select>
+
+        <input type="date" id="taskDate">
+
+        <button onclick="addTask()">+ Add Task</button>
+
+
+        <!-- Statistics -->
+
+        <div class="stats">
+
+            <div class="card">
+                <p>Total Tasks</p>
+                <h2 id="total">0</h2>
+            </div>
+
+            <div class="card">
+                <p>Pending Tasks</p>
+                <h2 id="pending">0</h2>
+            </div>
+
+            <div class="card">
+                <p>Completed Tasks</p>
+                <h2 id="completed">0</h2>
+            </div>
+
+        </div>
+
+
+        <!-- Task List -->
+
+        <div class="task-box">
+
+            <h2>Your Tasks</h2>
+
+            <input type="text" id="search"
+                   placeholder="Search tasks..."
+                   oninput="showTasks()">
+
+            <div id="taskList"></div>
+
+        </div>
+
+    </div>
+
+
+    <script>
+
+        // Get HTML elements
+
+        let taskInput = document.getElementById("taskInput");
+
+        let priority = document.getElementById("priority");
+
+        let taskDate = document.getElementById("taskDate");
+
+        let taskList = document.getElementById("taskList");
+
+        let search = document.getElementById("search");
+
+
+        // Store tasks
+
+        let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+        let filter = "all";
+
+        let editId = null;
+
+
+        // Add Task
+
+        function addTask() {
+
+            let name = taskInput.value;
+
+            if (name === "") {
+
+                alert("Please enter a task");
+
+                return;
+
+            }
+
+            if (editId === null) {
+
+                let task = {
+
+                    id: Date.now(),
+
+                    name: name,
+
+                    priority: priority.value,
+
+                    date: taskDate.value,
+
+                    completed: false
+
+                };
+
+                tasks.push(task);
+
+            } else {
+
+                for (let i = 0; i < tasks.length; i++) {
+
+                    if (tasks[i].id === editId) {
+
+                        tasks[i].name = name;
+
+                        tasks[i].priority = priority.value;
+
+                        tasks[i].date = taskDate.value;
+
+                    }
+
+                }
+
+                editId = null;
+
+            }
+
+            saveTasks();
+
+            showTasks();
+
+            taskInput.value = "";
+
+            taskDate.value = "";
+
+            priority.value = "Medium";
+
+        }
+
+
+        // Save Tasks
+
+        function saveTasks() {
+
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+
+        }
+
+
+        // Edit Task
+
+        function editTask(id) {
+
+            for (let i = 0; i < tasks.length; i++) {
+
+                if (tasks[i].id === id) {
+
+                    taskInput.value = tasks[i].name;
+
+                    priority.value = tasks[i].priority;
+
+                    taskDate.value = tasks[i].date;
+
+                    editId = id;
+
+                }
+
+            }
+
+        }
+
+
+        // Delete Task
+
+        function deleteTask(id) {
+
+            if (confirm("Do you want to delete this task?")) {
+
+                for (let i = 0; i < tasks.length; i++) {
+
+                    if (tasks[i].id === id) {
+
+                        tasks.splice(i, 1);
+
+                        break;
+
+                    }
+
+                }
+
+                saveTasks();
+
+                showTasks();
+
+            }
+
+        }
+
+
+        // Complete Task
+
+        function completeTask(id) {
+
+            for (let i = 0; i < tasks.length; i++) {
+
+                if (tasks[i].id === id) {
+
+                    tasks[i].completed = !tasks[i].completed;
+
+                }
+
+            }
+
+            saveTasks();
+
+            showTasks();
+
+        }
+
+
+        // Filter Tasks
+
+        function filterTasks(type) {
+
+            filter = type;
+
+            showTasks();
+
+        }
+
+
+        // Display Tasks
+
+        function showTasks() {
+
+            taskList.innerHTML = "";
+
+            let searchText = search.value.toLowerCase();
+
+            let count = 0;
+
+            for (let i = 0; i < tasks.length; i++) {
+
+                let task = tasks[i];
+
+                if (!task.name.toLowerCase().includes(searchText)) {
+                    continue;
+                }
+
+                if (filter === "pending" && task.completed) {
+                    continue;
+                }
+
+                if (filter === "completed" && !task.completed) {
+                    continue;
+                }
+
+                count++;
+
+                let row = document.createElement("div");
+
+                row.className = "task";
+
+                // Checkbox
+
+                let checkbox = document.createElement("input");
+
+                checkbox.type = "checkbox";
+
+                checkbox.checked = task.completed;
+
+                checkbox.onclick = function() {
+                    completeTask(task.id);
+                };
+
+
+                // Task name
+
+                let name = document.createElement("span");
+
+                name.innerText = task.name;
+
+                name.className = "task-name";
+
+                if (task.completed) {
+                    name.className += " done";
+                }
+
+
+                // Priority
+
+                let taskPriority = document.createElement("span");
+
+                taskPriority.innerText = task.priority;
+
+
+                // Date
+
+                let date = document.createElement("span");
+
+                date.innerText = task.date || "No date";
+
+
+                // Edit button
+
+                let edit = document.createElement("button");
+
+                edit.innerText = "Edit";
+
+                edit.className = "edit";
+
+                edit.onclick = function() {
+                    editTask(task.id);
+                };
+
+
+                // Delete button
+
+                let del = document.createElement("button");
+
+                del.innerText = "Delete";
+
+                del.className = "delete";
+
+                del.onclick = function() {
+                    deleteTask(task.id);
+                };
+
+
+                // Add elements
+
+                row.appendChild(checkbox);
+
+                row.appendChild(name);
+
+                row.appendChild(taskPriority);
+
+                row.appendChild(date);
+
+                row.appendChild(edit);
+
+                row.appendChild(del);
+
+                taskList.appendChild(row);
+
+            }
+
+            if (count === 0) {
+
+                taskList.innerText = "No tasks found!";
+
+            }
+
+            updateStats();
+
+        }
+
+
+        // Update Statistics
+
+        function updateStats() {
+
+            let total = tasks.length;
+
+            let completed = 0;
+
+            for (let i = 0; i < tasks.length; i++) {
+
+                if (tasks[i].completed) {
+
+                    completed++;
+
+                }
+
+            }
+
+            let pending = total - completed;
+
+            document.getElementById("total").innerText = total;
+
+            document.getElementById("pending").innerText = pending;
+
+            document.getElementById("completed").innerText = completed;
+
+        }
+
+
+        // Show tasks when page opens
+
+        showTasks();
+
+    </script>
+
+</body>
+</html>
